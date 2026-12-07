@@ -9,13 +9,17 @@
 #include <PngToBmpConverter.h>
 #include <Serialization.h>
 #include <Utf8.h>
+#include <ZipFile.h>
 
 #include <cstring>
 
+#include "Fb2ToHtml.h"
+
 #include "TxtToHtml.h"
 
-bool Txt::isTxtOrMd(std::string_view path) {
-  return FsHelpers::hasTxtExtension(path) || FsHelpers::hasMarkdownExtension(path);
+bool Txt::isLooseBook(std::string_view path) {
+  return FsHelpers::hasTxtExtension(path) || FsHelpers::hasMarkdownExtension(path) ||
+         FsHelpers::hasFb2Extension(path);
 }
 
 std::string Txt::findCompanionCoverImage(const std::string& filepath) {
@@ -95,12 +99,36 @@ bool Txt::convertCoverImageToBmp(const std::string& imagePath, const std::string
 }
 
 bool Txt::streamTxtToHtml(const std::string& filepath, Print& out) {
+  if (FsHelpers::checkFileExtension(filepath, ".fb2.zip")) {
+    ZipFile archive(filepath);
+    std::string entry;
+    bool ambiguous = false;
+    const bool scanned = archive.enumerateFilePaths([&](std::string_view name) {
+      if (!FsHelpers::checkFileExtension(name, ".fb2") || name.find('\0') != std::string_view::npos) return;
+      if (entry.empty()) {
+        entry.assign(name);
+      } else {
+        ambiguous = true;
+      }
+    });
+    if (!scanned || entry.empty() || ambiguous) {
+      LOG_ERR("FB2", "Expected one FB2 file in archive: %s", filepath.c_str());
+      return false;
+    }
+
+    return fb2::stream(out, [&](Print& sink) {
+      return archive.readFileToStream(entry.c_str(), sink, fb2::XmlSink::maxChunkSize);
+    });
+  }
+
   const uint32_t t0 = millis();
   HalFile src;
   if (!Storage.openFileForRead("TXT", filepath, src)) {
     LOG_ERR("TXT", "Failed to open TXT/MD for streaming: %s", filepath.c_str());
     return false;
   }
+
+  if (FsHelpers::checkFileExtension(filepath, ".fb2")) return fb2::streamFile(src, out);
 
   const size_t srcSize = src.size();
   LOG_DBG("TXT", "Converting TXT/MD to HTML: %s (%zu bytes)", filepath.c_str(), srcSize);
@@ -130,7 +158,9 @@ bool Txt::validateCache(const std::string& filepath, const std::string& cachePat
       const int bytesRead = htmlFile.read(header, sizeof(header) - 1);
       if (bytesRead > 0) {
         header[bytesRead] = '\0';
-        if (strstr(header, TxtToHtml::cacheVersionTag(filepath)) == nullptr) {
+        const bool isFb2 = FsHelpers::hasFb2Extension(filepath);
+        const char* cacheTag = isFb2 ? fb2::cacheTag : TxtToHtml::cacheVersionTag(filepath);
+        if (strstr(header, cacheTag) == nullptr) {
           LOG_DBG("TXT", "HTML cache version mismatch or missing, invalidating: %s", htmlPath.c_str());
           valid = false;
         }
@@ -197,6 +227,9 @@ bool Txt::buildTxtCache(const std::string& filepath, const std::string& cachePat
   }
 
   std::string title = FsHelpers::getFileNameWithoutExtension(filepath);
+  if (FsHelpers::checkFileExtension(filepath, ".fb2.zip")) {
+    title.resize(title.size() - 4);  // Strip the remaining .fb2 suffix.
+  }
   bookMetadataCache->createTocEntry(title, "content.html", "", 0);
 
   if (!bookMetadataCache->endTocPass()) {
