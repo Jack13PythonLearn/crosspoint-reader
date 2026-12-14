@@ -1,6 +1,7 @@
 #include "HomeActivity.h"
 
 #include <Bitmap.h>
+#include <BoardConfig.h>
 #include <Epub.h>
 #include <FsHelpers.h>
 #include <GfxRenderer.h>
@@ -23,6 +24,7 @@
 #include "MappedInputManager.h"
 #include "OpdsServerStore.h"
 #include "RecentBooksStore.h"
+#include "activities/games/ChessActivity.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
 
@@ -34,7 +36,7 @@ int HomeActivity::getMenuItemCount() const {
   if (hasLibrarySlot()) {
     count++;
   }
-  return count;
+  return count + (BoardConfig::isX4Pro() ? 1 : 0);
 }
 
 void HomeActivity::loadRecentBooks(int maxBooks) {
@@ -311,6 +313,12 @@ void HomeActivity::loop() {
       return;
     }
     const int menuIndex = selectorIndex - static_cast<int>(recentBooks.size());
+    if (BoardConfig::isX4Pro() && selectorIndex == getMenuItemCount() - 1) {
+      if (auto game = makeUniqueNoThrow<ChessActivity>(renderer, mappedInput)) {
+        startActivityForResult(std::move(game), nullptr);
+      }
+      return;
+    }
     switch (indexToMenuItem(menuIndex, hasLibrarySlot())) {
       case HomeMenuItem::FILE_BROWSER:
         onFileBrowserOpen();
@@ -527,6 +535,10 @@ void HomeActivity::render(RenderLock&&) {
   std::vector<const char*> menuItems = {tr(STR_BROWSE_FILES), tr(STR_LIBRARY), tr(STR_FILE_TRANSFER),
                                         tr(STR_SETTINGS_TITLE)};
   std::vector<UIIcon> menuIcons = {Folder, Library, Transfer, Settings};
+  if (BoardConfig::isX4Pro()) {
+    menuItems.push_back(tr(STR_CHESS_GAME));
+    menuIcons.push_back(Book);
+  }
 
   if (hasLibrarySlot()) {
     menuItems.insert(menuItems.begin() + 2, hasPlugins ? tr(STR_PLUGINS) : tr(STR_OPDS_BROWSER));

@@ -1,6 +1,10 @@
 #include "CoverGridHomeUi.h"
 
 #include <BoardConfig.h>
+
+#include "activities/games/ChessPieces.h"
+
+#include <BoardConfig.h>
 #include <GfxRenderer.h>
 #include <I18n.h>
 
@@ -285,7 +289,7 @@ void CoverGridHomeUi::drawGrid(UiScreen& screen) {
 void CoverGridHomeUi::drawTabs(UiScreen& screen, fui::Rect rect) {
   static constexpr const uint8_t* ICONS[] = {FolderIcon, LibraryIcon, BlocksIcon, TransferIcon, Settings2Icon};
   int count = 0;
-  for (int i = 0; i < 5; ++i) {
+  for (int i = 0; i < (BoardConfig::isX4Pro() ? 6 : 5); ++i) {
     if (i == 2 && !hasOpds) continue;
     auto& tab = tabItems[count];
     tab.value = books->size() + count;
@@ -304,7 +308,11 @@ void CoverGridHomeUi::drawTabs(UiScreen& screen, fui::Rect rect) {
     const auto& self = *static_cast<CoverGridHomeUi*>(user);
     const int index = tab.value - static_cast<int>(self.books->size());
     const int icon = !self.hasOpds && index >= 2 ? index + 1 : index;
-    self.renderer.drawIcon(ICONS[icon], iconRect.x, iconRect.y, iconRect.width);
+    if (icon == 5) {
+      chess::drawPiece(self.renderer, iconRect.x, iconRect.y, iconRect.width, -chess::Knight);
+    } else {
+      self.renderer.drawIcon(ICONS[icon], iconRect.x, iconRect.y, iconRect.width);
+    }
     return true;
   };
   // No pill fill; the underline marks the selected tab.

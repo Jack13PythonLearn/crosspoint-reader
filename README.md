@@ -1,5 +1,9 @@
 # CrossPoint fb2
 
+CrossPoint Reader 2.0.0 fork for the Xteink X4 Pro. It adds FB2 and single-book FB2.ZIP reading and offline chess with a bot or a second player on the same device. Chess saves the current game, settings, and statistics to microSD.
+
+[Get the test firmware and read the release notes](https://github.com/Jack13PythonLearn/crosspoint-reader/releases).
+
 [![Fund contributors](https://img.shields.io/badge/%F0%9F%91%91_Fund_contributors-royalty.dev-BB953A?style=for-the-badge&labelColor=1a1a1a)](https://app.royalty.dev/crosspoint-reader/crosspoint-reader)
 
 CrossPoint is open-source e-reader firmware - community-built, fully hackable, free forever. It's maintained by a growing community of developers and readers who believe your device should do what you want - not what a manufacturer decided for you.
